@@ -15,10 +15,11 @@ const PlanetInput: React.FC<PlanetInputProps> = ({
   error,
   ...props
 }) => {
+  const id = React.useId();
   return (
     <div className="relative w-full">
       {label && (
-        <label className="block text-sm text-planet-cyan mb-1">
+        <label htmlFor={props.id ?? id} className="block text-sm text-planet-cyan mb-1">
           {label}
         </label>
       )}
@@ -28,7 +29,7 @@ const PlanetInput: React.FC<PlanetInputProps> = ({
             {icon}
           </div>
         )}
-        <input
+        <input id={id}
           className={cn(
             "w-full bg-planet-dark/60 border border-planet-cyan/40 rounded-md py-2 px-4 text-white placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-planet-cyan focus:border-planet-cyan transition-all",
             icon && "pl-10",

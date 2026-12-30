@@ -1,6 +1,7 @@
+import {thisWeek} from '@/lib/week'
 
 import React from 'react';
-import { PieChart, Pie, BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Cell, Tooltip } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Cell, Tooltip } from 'recharts';
 import { ListChecks, BookOpen, Clock, Calendar } from 'lucide-react';
 import PlanetCard from './PlanetCard';
 import { usePlanet } from '@/contexts/PlanetContext';
@@ -21,20 +22,9 @@ const DashboardOverview: React.FC = () => {
   
   // Count study sessions for this week
   const now = new Date();
-  const startOfWeek = new Date(now);
-  startOfWeek.setDate(now.getDate() - now.getDay());
-  startOfWeek.setHours(0, 0, 0, 0);
-  
-  const sessionsThisWeek = studySessions.filter(session => {
-    const sessionDate = new Date(session.date);
-    return sessionDate >= startOfWeek;
-  }).length;
-  
-  // Find next upcoming event
-  const upcomingEvents = events
-    .filter(event => new Date(event.date) >= now)
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  
+  const sessionsThisWeek=thisWeek({settings,studySessions}).length
+  const startTime=(event:typeof events[number])=>new Date(event.date+'T'+(event.time||'09:00')).getTime()
+  const upcomingEvents=events.filter(e=>startTime(e)>=now.getTime()).sort((a,b)=>startTime(a)-startTime(b))
   const nextEvent = upcomingEvents.length > 0 ? upcomingEvents[0] : null;
   
   // Task priority data for chart
@@ -50,17 +40,17 @@ const DashboardOverview: React.FC = () => {
     { name: 'High', value: tasksByPriority.high }
   ];
   
-  // Subject progress data - make sure each subject has a unique key and fix rendering
-  const subjectProgressData = subjects.map((subject, index) => ({
+  // Each subject has its own denominator.
+  const subjectProgressData = subjects.map((subject) => ({
     name: subject.name,
     value: subject.completion,
-    id: subject.id // Ensuring each subject has a unique key
+    id: subject.id
   }));
 
   // Upcoming tasks (not completed, sorted by date)
   const upcomingTasks = tasks
-    .filter(task => !task.completed)
-    .sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime())
+    .filter(task => !task.completed && task.dueDate && new Date(task.dueDate+'T'+(task.time||'23:59')) >= now)
+    .sort((a, b) => (a.dueDate+(a.time||'23:59')).localeCompare(b.dueDate+(b.time||'23:59')))
     .slice(0, 5);
 
   return (
@@ -113,45 +103,16 @@ const DashboardOverview: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
         <PlanetCard className="min-h-[300px] relative">
           <h3 className="text-xl text-planet-cyan mb-4">Subject Progress</h3>
-          <div className="h-[250px] flex items-center justify-center">
-            {subjectProgressData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={subjectProgressData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={80}
-                    fill="#5DE0E6"
-                    paddingAngle={1}
-                    dataKey="value"
-                  >
-                    {subjectProgressData.map((entry, index) => (
-                      <Cell key={`cell-${entry.id}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(value) => `${value}%`} />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <p className="text-gray-400">No subject data available</p>
-            )}
-          </div>
-          
-          {/* Legend for the pie chart */}
-          <div className="absolute bottom-4 left-4 right-4">
-            <div className="flex flex-wrap gap-4">
-              {subjectProgressData.map((subject, index) => (
-                <div key={subject.id} className="flex items-center gap-1 text-xs">
-                  <div 
-                    className="w-3 h-3 rounded-full" 
-                    style={{ backgroundColor: COLORS[index % COLORS.length] }}
-                  ></div>
-                  <span className="text-white">{subject.name}: {subject.value}%</span>
+          <div className="space-y-6 max-h-[250px] overflow-y-auto py-2">
+            {subjectProgressData.length===0&&<p className="text-gray-400">Add a subject and checklist to track progress.</p>}
+            {subjectProgressData.map(({name,id,value},index)=>(
+              <div key={id}>
+                <div className="flex justify-between gap-4 mb-2 text-sm"><span className="break-all">{name}</span><span>{value}%</span></div>
+                <div role="progressbar" aria-label={name} aria-valuenow={value} className="rounded-full bg-slate-700 h-2">
+                  <div className="h-2 rounded-full" style={{width:value+'%',backgroundColor:COLORS[index%COLORS.length]}} />
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
         </PlanetCard>
         
@@ -162,7 +123,7 @@ const DashboardOverview: React.FC = () => {
               <BarChart data={priorityData}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#444" />
                 <XAxis dataKey="name" axisLine={false} tickLine={false} />
-                <YAxis domain={[0, 'auto']} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} domain={[0, 'auto']} axisLine={false} tickLine={false} />
                 <Tooltip />
                 <Bar dataKey="value" name="Tasks">
                   {priorityData.map((entry, index) => (

@@ -20,12 +20,12 @@ const TaskItem: React.FC<{ task: Task }> = ({ task }) => {
   
   const formatDate = (dateString: string) => {
     if (!dateString) return '';
-    const date = new Date(dateString);
+    const date = new Date(dateString+'T00:00');
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   };
   
-  const handleComplete = () => {
-    toggleTaskCompletion(task.id);
+  const handleComplete = async () => {
+    if(!await toggleTaskCompletion(task.id))return;
     if (!task.completed) {
       toast({
         title: "Task completed!",
@@ -39,6 +39,7 @@ const TaskItem: React.FC<{ task: Task }> = ({ task }) => {
       style={{ borderLeftColor: task.priority === 'high' ? '#ff4b4b' : task.priority === 'medium' ? '#FFB800' : '#5DE0E6' }}>
       <div className="flex items-center gap-3 w-full">
         <button
+          aria-label={task.completed?'Reopen '+task.name:'Complete '+task.name}
           onClick={handleComplete}
           className={`w-5 h-5 rounded flex items-center justify-center border-2 transition-colors ${
             task.completed 
@@ -73,24 +74,8 @@ const TaskItem: React.FC<{ task: Task }> = ({ task }) => {
       </div>
       
       <div className="flex items-center gap-2">
-        {!task.completed && (
-          <div className="w-24">
-            <div className="relative h-1.5 bg-gray-700 rounded overflow-hidden">
-              <div 
-                className={`absolute top-0 left-0 h-full ${
-                  task.priority === 'high' ? 'bg-red-500' : 
-                  task.priority === 'medium' ? 'bg-yellow-500' : 'bg-green-500'
-                }`}
-                style={{width: task.completed ? '100%' : '50%'}}
-              ></div>
-            </div>
-            <div className="text-right text-xs text-gray-400 mt-0.5">
-              50% complete
-            </div>
-          </div>
-        )}
-        
         <button 
+          aria-label={'Delete '+task.name}
           onClick={() => deleteTask(task.id)}
           className="p-1 text-gray-400 hover:text-red-500 transition-colors"
         >
@@ -115,28 +100,29 @@ const TaskManagement: React.FC = () => {
   });
   const [filterValue, setFilterValue] = useState('all');
   
-  const handleAddCategory = () => {
+  const handleAddCategory = async () => {
     if (newCategory.trim()) {
-      addCategory({ name: newCategory.trim() });
+      if(!await addCategory({ name: newCategory.trim() }))return;
       setNewCategory('');
     }
   };
 
-  const handleDeleteCategory = (categoryId: string, categoryName: string) => {
-    deleteCategory(categoryId);
+  const handleDeleteCategory = async (categoryId: string, categoryName: string) => {
+    if(!await deleteCategory(categoryId))return
+    if(newTask.category===categoryName)setNewTask({...newTask,category:''})
     toast({
       title: "Category Deleted",
       description: `"${categoryName}" has been removed successfully`
     });
   };
 
-  const handleAddTask = () => {
+  const handleAddTask = async () => {
     if (newTask.name.trim()) {
-      addTask({
+      if(!await addTask({
         ...newTask,
         name: newTask.name.trim(),
         completed: false
-      });
+      }))return;
       setNewTask({
         name: '',
         category: '',
@@ -279,7 +265,7 @@ const TaskManagement: React.FC = () => {
           
           <div>
             <PlanetInput
-              type="date"
+              aria-label="Due date" type="date"
               value={newTask.dueDate}
               onChange={(e) => setNewTask({...newTask, dueDate: e.target.value})}
             />
@@ -287,7 +273,7 @@ const TaskManagement: React.FC = () => {
           
           <div>
             <PlanetInput
-              type="time"
+              aria-label="Due time" type="time"
               value={newTask.time}
               onChange={(e) => setNewTask({...newTask, time: e.target.value})}
             />

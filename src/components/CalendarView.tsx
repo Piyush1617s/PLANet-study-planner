@@ -7,11 +7,12 @@ import { usePlanet } from '@/contexts/PlanetContext';
 import { useToast } from '@/hooks/use-toast';
 
 const CalendarView: React.FC = () => {
-  const { settings, tasks, events } = usePlanet();
+  const { settings, tasks, events, notes:savedNotes, saveNote } = usePlanet();
   const { toast } = useToast();
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [notes, setNotes] = useState('');
-  const [savedNotes, setSavedNotes] = useState<Record<string, string>>({});
+  const weekdays=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const offset=weekdays.indexOf(settings.firstDayOfWeek);
   
   // Get days in current month
   const getDaysInMonth = () => {
@@ -24,7 +25,7 @@ const CalendarView: React.FC = () => {
   
   // Calculate blank days at start of month (for formatting calendar grid)
   const firstDayOfMonth = getDay(startOfMonth(currentMonth));
-  const blankDays = Array.from({ length: firstDayOfMonth }, (_, i) => i);
+  const blankDays = Array.from({ length: (firstDayOfMonth+7-offset)%7 }, (_, i) => i);
   
   // Navigation handlers
   const previousMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
@@ -53,22 +54,11 @@ const CalendarView: React.FC = () => {
     });
   };
   
-  // Load saved notes when month changes
-  useEffect(() => {
-    const monthKey = format(currentMonth, 'yyyy-MM');
-    const savedNote = localStorage.getItem(`planet_notes_${monthKey}`);
-    if (savedNote) {
-      setNotes(savedNote);
-    } else {
-      setNotes('');
-    }
-  }, [currentMonth]);
-  
-  // Save notes
-  const saveNotes = () => {
-    const monthKey = format(currentMonth, 'yyyy-MM');
-    localStorage.setItem(`planet_notes_${monthKey}`, notes);
-    
+  const monthKey=format(currentMonth,'yyyy-MM')
+  const saved=savedNotes[monthKey]??''
+  useEffect(()=>setNotes(saved),[saved,monthKey])
+  const saveNotes=async()=>{
+    if(!await saveNote(monthKey,notes))return
     toast({
       title: "Notes saved",
       description: `Your notes for ${format(currentMonth, 'MMMM yyyy')} have been saved.`
@@ -100,7 +90,7 @@ const CalendarView: React.FC = () => {
         
         {/* Calendar weekday headers */}
         <div className="grid grid-cols-7 gap-1 mb-1">
-          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, i) => (
+          {weekdays.map((_,i)=>weekdays[(i+offset)%7].slice(0,3)).map((day, i) => (
             <div key={i} className="text-center text-planet-cyan font-medium py-1">
               {day}
             </div>

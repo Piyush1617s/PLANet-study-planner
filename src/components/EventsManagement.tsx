@@ -14,13 +14,13 @@ const EventsManagement: React.FC = () => {
     time: ''
   });
   
-  const handleAddEvent = () => {
+  const handleAddEvent = async () => {
     if (newEvent.name.trim() && newEvent.date) {
-      addEvent({
+      if(!await addEvent({
         name: newEvent.name.trim(),
         date: newEvent.date,
         time: newEvent.time || ''
-      });
+      }))return;
       setNewEvent({
         name: '',
         date: '',

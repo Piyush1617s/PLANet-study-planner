@@ -1,33 +1,44 @@
-
-import React, { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import LoginForm from '@/components/LoginForm';
 import Dashboard from '@/pages/Dashboard';
-import { PlanetProvider } from '@/contexts/PlanetContext';
+import { PlanetProvider, Planner } from '@/contexts/PlanetContext';
+import { api, ApiError } from '@/lib/api';
+import PlanetButton from '@/components/PlanetButton';
 
-const Index = () => {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  
+export default function Index() {
+  const [state, setState] = useState<Planner | null>();
+  const exit = useCallback(() => setState(null), []);
+  const [failed, setFailed] = useState(false);
+  async function load() {
+    setFailed(false);
+    setState(undefined);
+    try {
+      setState(await api<Planner>('planner'));
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) setState(null);
+      else setFailed(true);
+    }
+  }
   useEffect(() => {
-    // Check if user is logged in on component mount
-    const userInfo = localStorage.getItem('planet_current_user');
-    setIsLoggedIn(!!userInfo);
+    void load();
   }, []);
-  
-  const handleLogin = () => {
-    setIsLoggedIn(true);
-  };
-
   return (
-    <div className="min-h-screen bg-space">
-      <PlanetProvider>
-        {isLoggedIn ? (
+    <div className="min-h-screen bg-space text-white">
+      {failed ? (
+        <div className="min-h-screen grid place-content-center gap-4">
+          Couldn’t reach your planner.<PlanetButton onClick={load}>Try again</PlanetButton>
+        </div>
+      ) : state === undefined ? (
+        <div role="status" className="min-h-screen grid place-content-center text-planet-cyan">
+          Opening PLANet…
+        </div>
+      ) : state ? (
+        <PlanetProvider initial={state} onExit={exit}>
           <Dashboard />
-        ) : (
-          <LoginForm onLogin={handleLogin} />
-        )}
-      </PlanetProvider>
+        </PlanetProvider>
+      ) : (
+        <LoginForm onLogin={load} />
+      )}
     </div>
   );
-};
-
-export default Index;
+}

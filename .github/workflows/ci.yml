@@ -1,0 +1,16 @@
+name: PLANet CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --wait
+      - run: docker compose exec -T app npm test
+      - if: failure()
+        run: docker compose logs app
+      - if: always()
+        run: docker compose down -v

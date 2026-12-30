@@ -15,14 +15,12 @@ const SubjectsManagement: React.FC = () => {
   });
   const [newTasks, setNewTasks] = useState<Record<string, string>>({});
   
-  const handleAddSubject = () => {
+  const handleAddSubject = async () => {
     if (newSubject.name.trim()) {
-      addSubject({
+      if(!await addSubject({
         name: newSubject.name.trim(),
-        tasks: [],
-        completion: 0,
         priority: newSubject.priority
-      });
+      }))return;
       setNewSubject({
         name: '',
         priority: 'medium' as PriorityType,
@@ -31,13 +29,13 @@ const SubjectsManagement: React.FC = () => {
     }
   };
   
-  const handleAddTask = (subjectId: string) => {
+  const handleAddTask = async (subjectId: string) => {
     const taskName = newTasks[subjectId];
     if (taskName && taskName.trim()) {
-      addSubjectTask(subjectId, {
+      if(!await addSubjectTask(subjectId, {
         name: taskName.trim(),
         completed: false
-      });
+      }))return;
       
       // Clear the input for this subject
       setNewTasks(prev => ({
